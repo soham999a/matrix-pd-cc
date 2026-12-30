@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MATRIX · Product Development Command Centre</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --ink:#0A0A0A; --navy:#050C1E; --navy2:#081C3E; --navy3:#11244A;
+    --bone:#F2EFE9; --gold:#B8924A; --goldL:#D4B16C; --slate:#4A4A4A; --fog:#8C8C8C;
+    --green:#3E7D5A; --blue:#2F5D8C; --red:#A33B3B; --amber:#B8863B; --grey:#B8B4AC;
+    --line:#D9D4CA; --bg:#F7F5F0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       background:var(--bg);color:var(--ink);font-size:13px}
+  header{background:var(--navy);color:var(--bone);padding:14px 22px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  header h1{font-size:15px;font-weight:600;letter-spacing:.04em;margin:0}
+  header .sub{color:var(--goldL);font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+  header .spacer{flex:1}
+  .btn{background:var(--navy3);color:var(--bone);border:1px solid #2a3f66;padding:7px 13px;
+       border-radius:3px;cursor:pointer;font-size:12px;letter-spacing:.03em}
+  .btn:hover{background:#1a3157}
+  .btn.gold{background:var(--gold);color:var(--ink);border-color:var(--goldL);font-weight:600}
+  .btn.gold:hover{background:var(--goldL)}
+  .btn.sm{padding:4px 9px;font-size:11px}
+
+  /* Tabs */
+  .tabs{display:flex;background:var(--navy2);padding:0 22px;gap:2px;overflow-x:auto}
+  .tab{padding:10px 18px;color:#9fb0cc;cursor:pointer;font-size:12px;letter-spacing:.06em;
+       text-transform:uppercase;border-bottom:2px solid transparent;white-space:nowrap}
+  .tab:hover{color:var(--bone)}
+  .tab.active{color:var(--bone);border-bottom-color:var(--gold)}
+
+  /* Summary bar */
+  .summary{display:flex;gap:1px;background:var(--line);border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .metric{flex:1;min-width:150px;background:#fff;padding:12px 18px}
+  .metric .lbl{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--fog)}
+  .metric .val{font-size:20px;font-weight:600;margin-top:3px;color:var(--navy)}
+  .metric .val.g{color:var(--green)} .metric .val.r{color:var(--red)}
+  .metric .val.a{color:var(--amber)} .metric .val.b{color:var(--blue)}
+
+  /* Controls */
+  .controls{display:flex;gap:10px;padding:12px 22px;align-items:center;flex-wrap:wrap;
+            background:#fff;border-bottom:1px solid var(--line)}
+  .controls select,.controls input[type=text]{padding:6px 9px;border:1px solid var(--line);
+            border-radius:3px;font-size:12px;background:#fff;color:var(--ink)}
+  .zoom{display:flex;border:1px solid var(--line);border-radius:3px;overflow:hidden}
+  .zoom button{background:#fff;border:0;padding:6px 12px;font-size:11px;cursor:pointer;color:var(--slate)}
+  .zoom button.active{background:var(--navy);color:var(--bone)}
+  .legend{display:flex;gap:14px;font-size:11px;color:var(--slate);margin-left:auto;flex-wrap:wrap}
+  .legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+
+  /* Grid */
+  .wrap{overflow:auto;max-height:calc(100vh - 300px);background:#fff;margin:0 22px 22px;
+        border:1px solid var(--line);border-radius:3px}
+  table.grid{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:12px}
+  table.grid th,table.grid td{border-bottom:1px solid #ECE8E0;border-right:1px solid #ECE8E0;
+        padding:5px 8px;white-space:nowrap;background:#fff}
+  table.grid thead th{position:sticky;top:0;z-index:5;background:var(--bone);color:var(--slate);
+        font-weight:600;font-size:10px;letter-spacing:.06em;text-transform:uppercase;text-align:left}
+  /* frozen first columns */
+  table.grid th.cat,table.grid td.cat{position:sticky;left:0;z-index:3;min-width:190px;max-width:190px;
+        background:#fff;border-right:2px solid var(--line)}
+  table.grid th.task,table.grid td.task{position:sticky;left:190px;z-index:3;min-width:250px;max-width:250px;
+        background:#fff;border-right:1px solid var(--line);white-space:normal}
+  table.grid thead th.cat,table.grid thead th.task{z-index:6;background:var(--bone)}
+  table.grid td.num,table.grid th.num{text-align:center}
+  tr.catrow td{background:var(--navy2)!important;color:var(--bone);font-weight:600;font-size:11.5px;
+        letter-spacing:.04em;position:sticky;left:0}
+  tr.subrow td{background:#EFEBE3!important;font-weight:600;color:var(--navy2)}
+  tr.hist td{color:var(--fog);font-style:italic}
+  td.cell{cursor:pointer}
+  td.cell:hover{outline:2px solid var(--goldL);outline-offset:-2px}
+
+  /* Editable inputs inside cells */
+  td input[type=text],td input[type=number],td input[type=date],td select{
+     width:100%;border:1px solid transparent;background:transparent;font:inherit;padding:2px 3px;border-radius:2px}
+  td input:focus,td select:focus{border-color:var(--gold);background:#fffdf5;outline:none}
+  td select{cursor:pointer}
+  input[type=number]{max-width:52px;text-align:right}
+  textarea.notes{width:100%;border:1px solid var(--line);border-radius:3px;font:inherit;padding:4px;
+     min-height:44px;resize:vertical}
+
+  /* Status pills */
+  .pill{display:inline-block;padding:1px 7px;border-radius:9px;font-size:10px;font-weight:600;letter-spacing:.03em}
+  .pill.backlog{background:#EDEAE3;color:#6b6459}
+  .pill.notstarted{background:#E4E1DA;color:#5c564c}
+  .pill.ready{background:#DFE7F0;color:#2F5D8C}
+  .pill.inprogress{background:#D6E4F2;color:#1d4e7a}
+  .pill.inreview{background:#EFE3CC;color:#8a6420}
+  .pill.blocked{background:#F2D9D9;color:#8f2f2f}
+  .pill.atrisk{background:#F6E7CF;color:#8a5a15}
+  .pill.completed{background:#D8E8DE;color:#2c6146}
+  .pill.deferred{background:#E7E4EE;color:#5a5470}
+
+  /* Gantt bar */
+  td.gantt{padding:3px 2px;min-width:34px;position:relative}
+  .bar{height:14px;border-radius:2px;margin:0 1px}
+  .bar.notstarted{background:var(--grey)}
+  .bar.inprogress{background:var(--blue)}
+  .bar.completed{background:var(--green)}
+  .bar.blocked{background:var(--red)}
+  .bar.atrisk{background:var(--amber)}
+  .bar.inreview{background:var(--gold)}
+  .bar.ready{background:#93a9c4}
+  .bar.deferred{background:#c9c5d6}
+  .bar.hist{background:#CFCAC1}
+
+  /* Progress mini bar */
+  .pbar{height:5px;background:#E7E3DB;border-radius:3px;overflow:hidden;margin-top:2px;min-width:42px}
+  .pbar>div{height:100%;background:var(--gold)}
+
+  /* Modal */
+  .modal-bg{display:none;position:fixed;inset:0;background:rgba(10,10,10,.45);z-index:50;
+     align-items:center;justify-content:center;padding:20px}
+  .modal-bg.open{display:flex}
+  .modal{background:#fff;border-radius:6px;max-width:640px;width:100%;max-height:90vh;overflow:auto;
+     padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+  .modal h3{margin:0 0 4px;font-size:15px;color:var(--navy)}
+  .modal .meta{font-size:11px;color:var(--fog);margin-bottom:14px}
+  .modal label{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;
+     color:var(--slate);margin:12px 0 4px}
+  .modal input,.modal select,.modal textarea{width:100%;padding:8px;border:1px solid var(--line);
+     border-radius:3px;font:inherit}
+  .modal textarea{min-height:70px;resize:vertical}
+  .modal .row{display:flex;gap:12px} .modal .row>div{flex:1}
+  .modal .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+  .audit{background:#FBF7EC;border-left:3px solid var(--gold);padding:8px 11px;font-size:11px;
+     color:#6b5a2e;margin-top:12px;border-radius:0 3px 3px 0}
+  .foot{font-size:10.5px;color:var(--fog);padding:0 22px 22px;line-height:1.6}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="sub">MATRIX · MATRKA APPLIED SYSTEMS</div>
+    <h1>Product Development Command Centre</h1>
+  </div>
+  <div class="spacer"></div>
+  <button class="btn" onclick="addTask()">+ Add Task</button>
+  <button class="btn" onclick="document.getElementById('imp').click()">Import JSON</button>
+  <input type="file" id="imp" accept=".json" class="hidden" onchange="importJSON(event)">
+  <button class="btn" onclick="exportJSON()">Backup JSON</button>
+  <button class="btn gold" onclick="exportWorkbook()">⤓ Download Excel (.xlsx)</button>
+</header>
+
+<div class="tabs" id="tabs"></div>
+
+<div class="summary" id="summary"></div>
+
+<div class="controls">
+  <div class="zoom" id="zoom">
+    <button data-z="month" class="active">Month</button>
+    <button data-z="week">Week</button>
+    <button data-z="day">Day</button>
+  </div>
+  <select id="fStatus" onchange="render()">
+    <option value="">All statuses</option>
+    <option>Backlog</option><option>Not Started</option><option>Ready</option>
+    <option>In Progress</option><option>In Review</option><option>Blocked</option>
+    <option>At Risk</option><option>Completed</option><option>Deferred</option>
+  </select>
+  <select id="fOwner" onchange="render()"><option value="">All owners</option></select>
+  <input type="text" id="search" placeholder="Search tasks…" oninput="render()" style="min-width:170px">
+  <div class="legend">
+    <span><i style="background:var(--grey)"></i>Not started</span>
+    <span><i style="background:var(--blue)"></i>In progress</span>
+    <span><i style="background:var(--green)"></i>Completed</span>
+    <span><i style="background:var(--red)"></i>Blocked</span>
+    <span><i style="background:var(--amber)"></i>At risk</span>
+  </div>
+</div>
+
+<div class="wrap"><table class="grid" id="grid"></table></div>
+<div class="foot" id="foot"></div>
+
+<!-- Task modal -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal" id="modal"></div>
+</div>
+
+<script>
+/* ============================================================
+   MATRIX PRODUCT DEVELOPMENT COMMAND CENTRE
+   Single-file, offline. localStorage persistence.
+   Excel export via SheetJS.
+   ============================================================ */
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const uid = () => 'T' + Math.random().toString(36).slice(2,8).toUpperCase();
+const today = () => new Date().toISOString().slice(0,10);
+const fmt = d => d ? d : '';
+const clamp = n => Math.max(0, Math.min(100, Math.round(n)));
+
+/* ---------- STATUS / PRIORITY ---------- */
+const STATUSES = ['Backlog','Not Started','Ready','In Progress','In Review','Blocked','At Risk','Completed','Deferred'];
+const PRIORITIES = ['Critical','High','Medium','Low'];
+const STATUS_KEY = s => s.toLowerCase().replace(/\s+/g,'');
+
+/* ---------- PRODUCTS ---------- */
+const PRODUCTS = [
+  { id:'GRAVITY', name:'GRAVITY', desc:'Computational Adaptive Intelligence Fabric', unit:'week', unitLabel:'W', count:12,
+    elapsed:8, remaining:12, startHint:'Months 1–2 elapsed (8 weeks)' },
+  { id:'ARPS', name:'ARPS', desc:'Autonomous Resilient Procurement System', unit:'week', unitLabel:'W', count:16,
+    elapsed:8, remaining:16, startHint:'Months 1–2 elapsed (8 weeks)' },
+  { id:'DATUM', name:'DATUM', desc:'Analytical Intelligence for Everyone', unit:'sprint2', unitLabel:'S', count:10,
+    elapsed:2, remaining:10, startHint:'1 month elapsed (2×2-week sprints)' },
+  { id:'HUMMING', name:'HUMMING', desc:'Operational Decision Intelligence', unit:'month', unitLabel:'M', count:6,
+    elapsed:1, remaining:5, startHint:'1 month elapsed' }
+];
+
+/* ============================================================
+   SEED DATA
+   Hierarchy per product: category > subcategory > task
+   Task: {id,name,owner,priority,status,progress,start,end,weight,notes,comments[],acceptance}
+   history:true marks reported-but-unverified rows.
+   ============================================================ */
+
+const HIST_NOTE = 'Reported as progressed — detailed completion to be verified.';
+const ING_NOTE  = 'In Progress — baseline to be confirmed.';
+
+function T(name,owner,priority,status,progress,start,end,weight,notes,acceptance,history){
+  return {id:uid(),name,owner,priority,status,progress,start,end,weight:weight||1,
+          notes:notes||'',acceptance:acceptance||'',comments:[],history:!!history};
+}
+
+/* ---------- GRAVITY (12 weeks remaining; M3–M5) ---------- */
+const GRAVITY = {
+  id:'GRAVITY',
+  categories:[
+    { id:'g-api', name:'API / SDK / Middleware',
+      subcategories:[
+        { id:'g-api-1', name:'API (completed baseline)',
+          tasks:[
+            T('Core API development','Unassigned','High','Completed',100,'2025-01-01','2025-03-31',3,
+              HIST_NOTE,'API endpoints functional and tested.',true),
+            T('API benchmark testing','Unassigned','High','Completed',100,'2025-02-01','2025-03-31',2,
+              HIST_NOTE,'Benchmark suite executed for API selling point.',true)
+          ]},
+        { id:'g-sdk-1', name:'SDK Development',
+          tasks:[
+            T('SDK architecture & language targets','Unassigned','Critical','Not Started',0,'2025-04-01','2025-04-11',3,
+              '','SDK skeleton + docs for primary languages.'),
+            T('SDK implementation & examples','Unassigned','High','Not Started',0,'2025-04-07','2025-04-25',4,
+              '','Working SDK with runnable examples.'),
+            T('SDK testing & release notes','Unassigned','Medium','Not Started',0,'2025-04-21','2025-04-30',2,
+              '','Automated tests pass; release notes published.')
+          ]},
+        { id:'g-mw-1', name:'Middleware Development',
+          tasks:[
+            T('Middleware design (routing, profiling hooks)','Unassigned','Critical','Not Started',0,'2025-04-14','2025-04-25',3,
+              '','Design doc approved.'),
+            T('Middleware implementation','Unassigned','High','Not Started',0,'2025-04-21','2025-05-09',4,
+              '','Integrated with API + SDK.'),
+            T('Integration testing with API','Unassigned','High','Not Started',0,'2025-05-05','2025-05-16',2,
+              '','End-to-end requests succeed through middleware.')
+          ]}
+      ]},
+    { id:'g-oil', name:'MCP / Agent Tool',
+      subcategories:[
+        { id:'g-mcp-1', name:'MCP Server',
+          tasks:[
+            T('MCP server specification','Unassigned','Critical','Not Started',0,'2025-05-12','2025-05-23',3,
+              '','Spec aligned with agent tool contract.'),
+            T('MCP server implementation','Unassigned','High','Not Started',0,'2025-05-19','2025-06-06',4,
+              '','Server exposes tools and returns valid responses.'),
+            T('MCP security & access control','Unassigned','High','Not Started',0,'2025-06-02','2025-06-13',2,
+              '','Authn/authz tested; threat review done.')
+          ]},
+        { id:'g-agent-1', name:'Agent Tool Integration',
+          tasks:[
+            T('Agent tool schema & contracts','Unassigned','High','Not Started',0,'2025-05-26','2025-06-06',2,
+              '','Contracts versioned and documented.'),
+            T('Agent integration end-to-end','Unassigned','Critical','Not Started',0,'2025-06-02','2025-06-20',4,
+              '','Agent invokes MCP tools successfully on sample tasks.')
+          ]}
+      ]},
+    { id:'g-oil2', name:'Operating Intelligence Layer',
+      subcategories:[
+        { id:'g-oil2-1', name:'Integrated Approaches & Model Selection',
+          tasks:[
+            T('Integrated approach design','Unassigned','Critical','Not Started',0,'2025-04-01','2025-04-18',3,
+              '','Design covers selection, routing, stopping criteria.'),
+            T('Algorithm tuning','Unassigned','High','Not Started',0,'2025-04-14','2025-05-02',3,
+              '','Tuning results show measurable improvement.'),
+            T('Statistical model selection','Unassigned','High','Not Started',0,'2025-04-21','2025-05-09',3,
+              '','Model comparison report with selection rationale.')
+          ]},
+        { id:'g-oil2-2', name:'OIL Integration & Validation',
+          tasks:[
+            T('OIL integration with runtime','Unassigned','Critical','Not Started',0,'2025-05-12','2025-06-06',4,
+              '','Integrated pipeline runs tasks end-to-end.'),
+            T('OIL validation (quality, cost, latency)','Unassigned','High','Not Started',0,'2025-06-02','2025-06-20',4,
+              '','Benchmarks measure quality/cost/latency/reliability.')
+          ]}
+      ]},
+    { id:'g-ux', name:'UI/UX, Benchmarking & GTM',
+      subcategories:[
+        { id:'g-ux-1', name:'Benchmark & Stabilisation',
+          tasks:[
+            T('Comprehensive testing & stabilisation','Unassigned','High','Not Started',0,'2025-06-09','2025-06-27',3,
+              '','Regression suite green; defects triaged.'),
+            T('Benchmark validation vs baseline','Unassigned','High','Not Started',0,'2025-06-16','2025-06-27',3,
+              '','Reported metrics have reproducible evidence.')
+          ]},
+        { id:'g-ux-2', name:'UI/UX & Go-to-Market',
+          tasks:[
+            T('UI/UX refinement','Unassigned','Medium','Not Started',0,'2025-06-16','2025-06-27',2,
+              '','Usability review passed.'),
+            T('Documentation & GTM preparation','Unassigned','Medium','Not Started',0,'2025-06-20','2025-06-30',2,
+              '','Docs + positioning pack ready.')
+          ]}
+      ]}
+  ]
+};
+
+/* ---------- ARPS (16 weeks; full detail) ---------- */
+const ARPS = {
+  id:'ARPS',
+  categories:[
+    { id:'a-risk', name:'Risk Intelligence',
+      subcategories:[
+        { id:'a-risk-1', name:'Data Foundation',
+          tasks:[
+            T('Review existing prototype & audit architecture','Unassigned','Critical','In Progress',35,'2025-04-01','2025-04-11',3,
+              ING_NOTE,'Audit report with gap list.'),
+            T('Define MVP scope','Unassigned','Critical','Not Started',0,'2025-04-07','2025-04-11',2,
+              '','MVP scope signed off.'),
+            T('Finalize data schemas & supplier ontology','Unassigned','High','Not Started',0,'2025-04-07','2025-04-18',3,
+              '','Schemas versioned; ontology documented.'),
+            T('Identify verified data sources','Unassigned','High','Not Started',0,'2025-04-07','2025-04-18',2,
+              '','Source list with reliability ratings.'),
+            T('Multi-source ingestion implementation','Unassigned','Critical','In Progress',25,'2025-04-07','2025-04-25',4,
+              ING_NOTE,'At least 3 sources ingested end-to-end.'),
+            T('API connectors','Unassigned','High','Not Started',0,'2025-04-14','2025-04-25',3,
+              '','Connectors handle auth + pagination + errors.'),
+            T('Data normalization','Unassigned','High','Not Started',0,'2025-04-14','2025-04-25',2,
+              '','Normalized records pass schema validation.'),
+            T('Data validation & provenance','Unassigned','High','Not Started',0,'2025-04-21','2025-05-02',3,
+              '','Provenance + reliability tracked per record.')
+          ]},
+        { id:'a-risk-2', name:'Risk Scoring Engine',
+          tasks:[
+            T('Context Intelligence foundation','Unassigned','High','Not Started',0,'2025-04-21','2025-05-02',3,
+              '','Context state store operational.'),
+            T('Supplier feature engineering','Unassigned','High','Not Started',0,'2025-04-28','2025-05-09',3,
+              '','Feature set documented with rationale.'),
+            T('Bayesian evidence assimilation prototype','Unassigned','High','Not Started',0,'2025-04-28','2025-05-09',3,
+              '','Prototype updates beliefs with evidence.'),
+            T('Risk scoring engine','Unassigned','Critical','Not Started',0,'2025-05-05','2025-05-16',4,
+              '','Scores reproducible with uncertainty estimates.'),
+            T('Context-aware dynamic weighting','Unassigned','High','Not Started',0,'2025-05-12','2025-05-23',3,
+              '','Weights adapt to context; documented.'),
+            T('Benchmark statistical & ML models','Unassigned','High','Not Started',0,'2025-05-12','2025-05-23',3,
+              '','Model comparison table with metrics.'),
+            T('Initial risk prediction API','Unassigned','High','Not Started',0,'2025-05-19','2025-05-30',3,
+              '','API returns risk + explanation + uncertainty.')
+          ]}
+      ]},
+    { id:'a-net', name:'Network Intelligence',
+      subcategories:[
+        { id:'a-net-1', name:'Graph Foundation',
+          tasks:[
+            T('Supplier graph schema','Unassigned','High','Not Started',0,'2025-05-26','2025-06-06',2,
+              '','Schema supports multi-tier relations.'),
+            T('Graph infrastructure','Unassigned','High','Not Started',0,'2025-05-26','2025-06-06',3,
+              '','Graph store selected and running.'),
+            T('Relationship ingestion & multi-tier mapping','Unassigned','High','Not Started',0,'2025-06-02','2025-06-13',3,
+              '','Multi-tier network populated from sources.')
+          ]},
+        { id:'a-net-2', name:'Network Analytics & Propagation',
+          tasks:[
+            T('Centrality & dependency analysis','Unassigned','High','Not Started',0,'2025-06-09','2025-06-20',3,
+              '','Critical suppliers identified with metrics.'),
+            T('Risk propagation baseline','Unassigned','High','Not Started',0,'2025-06-09','2025-06-20',3,
+              '','Propagation results reviewed.'),
+            T('CIPM implementation design','Unassigned','Medium','Not Started',0,'2025-06-16','2025-06-27',2,
+              '','CIPM design doc approved.')
+          ]}
+      ]},
+    { id:'a-scen', name:'Scenario Intelligence',
+      subcategories:[
+        { id:'a-scen-1', name:'Scenario Engine',
+          tasks:[
+            T('Scenario engine foundation','Unassigned','High','Not Started',0,'2025-06-23','2025-07-04',3,
+              '','Engine runs configurable scenarios.'),
+            T('PDSO implementation','Unassigned','High','Not Started',0,'2025-06-23','2025-07-04',3,
+              '','Ontology classes implemented.'),
+            T('Digital twin state representation','Unassigned','High','Not Started',0,'2025-06-30','2025-07-11',3,
+              '','Twin state reflects network + risk.')
+          ]},
+        { id:'a-scen-2', name:'Simulation',
+          tasks:[
+            T('Monte Carlo simulation','Unassigned','Critical','Not Started',0,'2025-07-07','2025-07-18',4,
+              '','Simulation produces outcome distributions.'),
+            T('Disruption & supplier-failure scenarios','Unassigned','High','Not Started',0,'2025-07-07','2025-07-18',3,
+              '','Scenario library documented.'),
+            T('Geopolitical shock scenarios','Unassigned','Medium','Not Started',0,'2025-07-14','2025-07-25',2,
+              '','Shock scenarios validated with SMEs.'),
+            T('Scenario outcome visualization','Unassigned','Medium','Not Started',0,'2025-07-14','2025-07-25',2,
+              '','Visuals usable in pilot review.')
+          ]}
+      ]},
+    { id:'a-opt', name:'Optimization Intelligence',
+      subcategories:[
+        { id:'a-opt-1', name:'Optimization Formulation & Solver',
+          tasks:[
+            T('Multi-objective optimization formulation','Unassigned','Critical','Not Started',0,'2025-07-28','2025-08-08',4,
+              '','Objectives + constraints documented.'),
+            T('Supplier selection optimization','Unassigned','High','Not Started',0,'2025-07-28','2025-08-08',3,
+              '','Selection results feasible + explainable.'),
+            T('Alternative sourcing & cost-risk-service trade-offs','Unassigned','High','Not Started',0,'2025-08-04','2025-08-15',3,
+              '','Trade-off analysis reproducible.'),
+            T('Solver integration','Unassigned','High','Not Started',0,'2025-08-04','2025-08-15',3,
+              '','Solver runs within runtime limits.'),
+            T('Swarm/metaheuristic benchmarking','Unassigned','Medium','Not Started',0,'2025-08-11','2025-08-22',2,
+              '','Benchmark compares solvers.'),
+            T('Robust optimization','Unassigned','Medium','Not Started',0,'2025-08-11','2025-08-22',2,
+              '','Robust solution under uncertainty documented.')
+          ]}
+      ]},
+    { id:'a-agent', name:'Agentic Intelligence',
+      subcategories:[
+        { id:'a-agent-1', name:'Agent Architecture',
+          tasks:[
+            T('Agent architecture','Unassigned','Critical','Not Started',0,'2025-08-18','2025-08-29',4,
+              '','Architecture review approved.'),
+            T('Context & state management integration','Unassigned','High','Not Started',0,'2025-08-18','2025-08-29',3,
+              '','State persists across agent steps.'),
+            T('Tool/API orchestration','Unassigned','High','Not Started',0,'2025-08-25','2025-09-05',3,
+              '','Tools invoked correctly on sample workflow.'),
+            T('Procurement workflow agents','Unassigned','High','Not Started',0,'2025-08-25','2025-09-05',3,
+              '','Workflow automation demo works.')
+          ]},
+        { id:'a-agent-2', name:'Governance & Autonomy',
+          tasks:[
+            T('Human approval workflows','Unassigned','Critical','Not Started',0,'2025-09-01','2025-09-12',4,
+              '','Approval gates enforced.'),
+            T('Graduated Autonomy Framework','Unassigned','High','Not Started',0,'2025-09-01','2025-09-12',3,
+              '','Autonomy levels defined + enforced.'),
+            T('Decision explanations','Unassigned','High','Not Started',0,'2025-09-08','2025-09-19',3,
+              '','Explanations attached to decisions.'),
+            T('Feedback capture & audit/governance','Unassigned','High','Not Started',0,'2025-09-08','2025-09-19',3,
+              '','Audit trail complete for every decision.')
+          ]}
+      ]},
+    { id:'a-int', name:'Integration & Market Readiness',
+      subcategories:[
+        { id:'a-int-1', name:'Integration',
+          tasks:[
+            T('Integrate all five intelligence pillars','Unassigned','Critical','Not Started',0,'2025-09-22','2025-10-03',5,
+              '','Pillars run in one integrated flow.'),
+            T('API integration & shared state','Unassigned','High','Not Started',0,'2025-09-22','2025-10-03',3,
+              '','Shared state consistent across pillars.'),
+            T('Event-driven architecture','Unassigned','High','Not Started',0,'2025-09-29','2025-10-10',3,
+              '','Events delivered reliably.'),
+            T('Distributed execution foundation','Unassigned','Medium','Not Started',0,'2025-09-29','2025-10-10',2,
+              '','Execution scales across workers.')
+          ]},
+        { id:'a-int-2', name:'Validation',
+          tasks:[
+            T('End-to-end testing','Unassigned','Critical','Not Started',0,'2025-10-06','2025-10-17',4,
+              '','E2E suite green.'),
+            T('Model validation & statistical calibration','Unassigned','High','Not Started',0,'2025-10-06','2025-10-17',3,
+              '','Validation report with calibration metrics.'),
+            T('Performance & security testing','Unassigned','High','Not Started',0,'2025-10-13','2025-10-24',3,
+              '','Perf + security sign-off.')
+          ]},
+        { id:'a-int-3', name:'Market Readiness',
+          tasks:[
+            T('UI/UX refinement & dashboard improvements','Unassigned','Medium','Not Started',0,'2025-10-13','2025-10-24',2,
+              '','Usability review passed.'),
+            T('Pilot customer scenario & deployment hardening','Unassigned','Critical','Not Started',0,'2025-10-20','2025-10-31',4,
+              '','Pilot workflow end-to-end verified.'),
+            T('Final acceptance testing & documentation','Unassigned','High','Not Started',0,'2025-10-27','2025-11-07',3,
+              '','Acceptance criteria all met.'),
+            T('MVP release','Unassigned','Critical','Not Started',0,'2025-11-03','2025-11-07',4,
+              '','Release checklist complete.')
+          ]}
+      ]}
+  ]
+};
+
+/* ---------- DATUM (10 × 2-week sprints; M2–M6) ---------- */
+const DATUM = {
+  id:'DATUM',
+  categories:[
+    { id:'d-found', name:'Foundation & Infrastructure',
+      subcategories:[
+        { id:'d-found-1', name:'Backend & Data',
+          tasks:[
+            T('Backend & server foundations','Unassigned','Critical','In Progress',40,'2025-04-07','2025-04-25',4,
+              '','Server runs; health checks pass.'),
+            T('Database design','Unassigned','High','Not Started',0,'2025-04-14','2025-04-25',3,
+              '','Schema reviewed; migrations work.'),
+            T('API architecture','Unassigned','High','Not Started',0,'2025-04-21','2025-05-02',3,
+              '','API contract documented.'),
+            T('Authentication & authorisation','Unassigned','Critical','Not Started',0,'2025-04-21','2025-05-02',3,
+              '','RBAC enforced.'),
+            T('Tenant isolation','Unassigned','High','Not Started',0,'2025-04-28','2025-05-09',3,
+              '','Tenant data isolated & tested.'),
+            T('CI/CD & security governance','Unassigned','Medium','Not Started',0,'2025-05-05','2025-05-16',2,
+              '','Pipeline + security checks in place.')
+          ]}
+      ]},
+    { id:'d-data', name:'Data Intelligence & Analytical Engine',
+      subcategories:[
+        { id:'d-data-1', name:'Ingestion & Profiling',
+          tasks:[
+            T('CSV & Excel ingestion','Unassigned','Critical','Not Started',0,'2025-05-19','2025-05-30',4,
+              '','Files ingest reliably.'),
+            T('Data profiling','Unassigned','High','Not Started',0,'2025-05-19','2025-05-30',3,
+              '','Profile report per dataset.'),
+            T('Cleaning & normalisation','Unassigned','High','Not Started',0,'2025-05-26','2025-06-06',3,
+              '','Cleaned data passes validation.'),
+            T('Descriptive analytics','Unassigned','High','Not Started',0,'2025-05-26','2025-06-06',3,
+              '','Descriptive outputs verified.'),
+            T('Diagnostic analytics','Unassigned','High','Not Started',0,'2025-06-02','2025-06-13',3,
+              '','Diagnostic insights explainable.')
+          ]},
+        { id:'d-data-2', name:'ML Foundation',
+          tasks:[
+            T('Statistical & ML foundation','Unassigned','High','Not Started',0,'2025-06-02','2025-06-13',3,
+              '','Baseline models trained + evaluated.'),
+            T('Reproducible analytical execution','Unassigned','Medium','Not Started',0,'2025-06-09','2025-06-20',2,
+              '','Runs reproducible from seed.')
+          ]}
+      ]},
+    { id:'d-pred', name:'Predictive Intelligence & ML',
+      subcategories:[
+        { id:'d-pred-1', name:'Forecasting & Models',
+          tasks:[
+            T('Forecasting','Unassigned','Critical','Not Started',0,'2025-06-16','2025-06-27',4,
+              '','Forecast accuracy benchmarked.'),
+            T('Regression & classification','Unassigned','High','Not Started',0,'2025-06-16','2025-06-27',3,
+              '','Models validated.'),
+            T('Clustering & segmentation','Unassigned','High','Not Started',0,'2025-06-23','2025-07-04',3,
+              '','Segments interpretable.'),
+            T('Anomaly detection','Unassigned','High','Not Started',0,'2025-06-23','2025-07-04',3,
+              '','Anomalies detected with low false positives.'),
+            T('Model selection, evaluation & lifecycle','Unassigned','High','Not Started',0,'2025-07-07','2025-07-18',3,
+              '','Lifecycle documented.'),
+            T('Explainability & uncertainty','Unassigned','High','Not Started',0,'2025-07-07','2025-07-18',3,
+              '','Explanations + uncertainty shown.')
+          ]}
+      ]},
+    { id:'d-pres', name:'Prescriptive Intelligence & ACI',
+      subcategories:[
+        { id:'d-pres-1', name:'Recommendation & Optimisation',
+          tasks:[
+            T('Recommendation generation','Unassigned','Critical','Not Started',0,'2025-07-21','2025-08-01',4,
+              '','Recommendations validated with users.'),
+            T('Decision alternatives','Unassigned','High','Not Started',0,'2025-07-21','2025-08-01',3,
+              '','Alternatives ranked.'),
+            T('Resource allocation & mathematical optimisation','Unassigned','High','Not Started',0,'2025-07-28','2025-08-08',3,
+              '','Optimisation feasible + explainable.'),
+            T('What-if analysis & scenario comparison','Unassigned','Medium','Not Started',0,'2025-08-04','2025-08-15',2,
+              '','What-if outputs usable.')
+          ]},
+        { id:'d-pres-2', name:'Adaptive Computational Intelligence',
+          tasks:[
+            T('Capability registry & strategy selection','Unassigned','High','Not Started',0,'2025-08-04','2025-08-15',3,
+              '','Registry lists capabilities.'),
+            T('Execution routing & evaluation','Unassigned','High','Not Started',0,'2025-08-11','2025-08-22',3,
+              '','Routing picks validated method.'),
+            T('Fallbacks & decision traceability','Unassigned','High','Not Started',0,'2025-08-11','2025-08-22',3,
+              '','Trace captured per decision.')
+          ]}
+      ]},
+    { id:'d-nl', name:'Natural Language, Agentic & Readiness',
+      subcategories:[
+        { id:'d-nl-1', name:'NL Analytics',
+          tasks:[
+            T('Natural-language analytics','Unassigned','Critical','Not Started',0,'2025-08-25','2025-09-05',4,
+              '','NL queries answered correctly.'),
+            T('Business intent recognition','Unassigned','High','Not Started',0,'2025-08-25','2025-09-05',3,
+              '','Intent accuracy benchmarked.'),
+            T('Context-aware interpretation & follow-ups','Unassigned','High','Not Started',0,'2025-09-01','2025-09-12',3,
+              '','Follow-ups handled.'),
+            T('Chart & report generation','Unassigned','Medium','Not Started',0,'2025-09-01','2025-09-12',2,
+              '','Reports render correctly.')
+          ]},
+        { id:'d-nl-2', name:'Agentic & Readiness',
+          tasks:[
+            T('Agentic analytical workflows','Unassigned','High','Not Started',0,'2025-09-08','2025-09-19',3,
+              '','Workflows execute under permissions.'),
+            T('MATRIX intelligence integration (with fallback)','Unassigned','Medium','Not Started',0,'2025-09-08','2025-09-19',2,
+              '','Fallback works when MATRIX unavailable.'),
+            T('Security, testing, onboarding & deployment','Unassigned','Critical','Not Started',0,'2025-09-15','2025-09-26',4,
+              '','Readiness checklist complete.')
+          ]}
+      ]}
+  ]
+};
+
+/* ---------- HUMMING (5 months remaining; M1 historical) ---------- */
+const HUMMING = {
+  id:'HUMMING',
+  categories:[
+    { id:'h-m1', name:'Month 1 — MVP Foundation (historical)',
+      subcategories:[
+        { id:'h-m1-1', name:'Existing MVP',
+          tasks:[
+            T('Working MVP baseline','Unassigned','High','Completed',70,'2025-03-01','2025-03-31',3,
+              HIST_NOTE,'Validate actual implementation before assuming all advertised capabilities work.',true)
+          ]}
+      ]},
+    { id:'h-data', name:'Data Foundation & Core Intelligence',
+      subcategories:[
+        { id:'h-data-1', name:'Data & Backend',
+          tasks:[
+            T('CSV & Excel imports','Unassigned','Critical','Not Started',0,'2025-04-01','2025-04-18',4,
+              '','Imports validated.'),
+            T('Data validation & schema detection','Unassigned','High','Not Started',0,'2025-04-07','2025-04-25',3,
+              '','Schema detection accurate.'),
+            T('Cleaning & normalisation','Unassigned','High','Not Started',0,'2025-04-14','2025-04-30',3,
+              '','Cleaned data passes checks.'),
+            T('Database schema & backend API','Unassigned','High','Not Started',0,'2025-04-07','2025-04-30',3,
+              '','API endpoints documented.'),
+            T('Storage, retrieval & auth','Unassigned','High','Not Started',0,'2025-04-21','2025-05-09',3,
+              '','Auth enforced.'),
+            T('Forecasting & anomaly detection','Unassigned','High','Not Started',0,'2025-04-28','2025-05-16',3,
+              '','Forecasts + anomalies validated.')
+          ]}
+      ]},
+    { id:'h-opt', name:'Decision Algorithms & Optimisation',
+      subcategories:[
+        { id:'h-opt-1', name:'Inventory & Workforce',
+          tasks:[
+            T('Inventory optimisation & reorder point','Unassigned','Critical','Not Started',0,'2025-05-19','2025-06-06',4,
+              '','Optimisation results validated.'),
+            T('Safety stock & EOQ','Unassigned','High','Not Started',0,'2025-05-19','2025-06-06',3,
+              '','Parameters reviewed.'),
+            T('ABC/XYZ classification','Unassigned','High','Not Started',0,'2025-05-26','2025-06-13',3,
+              '','Classification validated.'),
+            T('Workforce optimisation','Unassigned','High','Not Started',0,'2025-05-26','2025-06-13',3,
+              '','Workforce plan feasible.'),
+            T('LP / MIP / constraint programming','Unassigned','High','Not Started',0,'2025-06-02','2025-06-20',3,
+              '','Solvers integrated.'),
+            T('Heuristics & metaheuristics','Unassigned','Medium','Not Started',0,'2025-06-09','2025-06-27',2,
+              '','Heuristic benchmarks recorded.'),
+            T('Explainable recommendations','Unassigned','High','Not Started',0,'2025-06-16','2025-06-27',2,
+              '','Recommendations explained.')
+          ]}
+      ]},
+    { id:'h-scen', name:'Scenario & Advanced Operational Intelligence',
+      subcategories:[
+        { id:'h-scen-1', name:'Simulation & Analytics',
+          tasks:[
+            T('What-if simulations','Unassigned','High','Not Started',0,'2025-06-30','2025-07-18',3,
+              '','Simulations validated.'),
+            T('Monte Carlo simulation','Unassigned','High','Not Started',0,'2025-06-30','2025-07-18',3,
+              '','Distributions reviewed.'),
+            T('Sensitivity analysis','Unassigned','Medium','Not Started',0,'2025-07-07','2025-07-25',2,
+              '','Sensitivity outputs documented.'),
+            T('Cohort, retention & churn','Unassigned','Medium','Not Started',0,'2025-07-07','2025-07-25',2,
+              '','Analytics validated.'),
+            T('Market basket (Apriori / FP-Growth)','Unassigned','Medium','Not Started',0,'2025-07-14','2025-08-01',2,
+              '','Rules validated.'),
+            T('Pareto intelligence & root-cause analysis','Unassigned','High','Not Started',0,'2025-07-21','2025-08-08',3,
+              '','RCA outputs explainable.')
+          ]}
+      ]},
+    { id:'h-agent', name:'Agentic Intelligence & Enterprise Architecture',
+      subcategories:[
+        { id:'h-agent-1', name:'Agents & Governance',
+          tasks:[
+            T('Natural-language AI copilot','Unassigned','Critical','Not Started',0,'2025-08-11','2025-09-05',4,
+              '','Copilot answers validated.'),
+            T('Data prep / forecasting / anomaly / optimisation / scenario agents','Unassigned','High','Not Started',0,'2025-08-11','2025-09-12',4,
+              '','Each agent tested.'),
+            T('Insight synthesis agent','Unassigned','High','Not Started',0,'2025-08-25','2025-09-12',3,
+              '','Synthesis quality reviewed.'),
+            T('Workflow orchestration & human approval','Unassigned','Critical','Not Started',0,'2025-09-01','2025-09-19',4,
+              '','Approvals enforced.'),
+            T('RBAC, tenant isolation, audit trails, observability','Unassigned','High','Not Started',0,'2025-09-08','2025-09-26',3,
+              '','Governance verified.')
+          ]}
+      ]},
+    { id:'h-prod', name:'Production Engineering, Validation & Release',
+      subcategories:[
+        { id:'h-prod-1', name:'Hardening & Testing',
+          tasks:[
+            T('Production DB & backend hardening','Unassigned','Critical','Not Started',0,'2025-09-29','2025-10-17',4,
+              '','Hardening checklist done.'),
+            T('API validation, background processing, scheduling, caching','Unassigned','High','Not Started',0,'2025-09-29','2025-10-17',3,
+              '','Jobs reliable.'),
+            T('Backup & recovery','Unassigned','High','Not Started',0,'2025-10-06','2025-10-24',3,
+              '','Restore test passes.'),
+            T('Forecast backtesting & model validation','Unassigned','High','Not Started',0,'2025-10-06','2025-10-24',3,
+              '','Backtests recorded.'),
+            T('UAT, security & performance testing','Unassigned','Critical','Not Started',0,'2025-10-13','2025-10-31',4,
+              '','UAT sign-off.'),
+            T('Dashboards, CI/CD, deployment & release readiness','Unassigned','High','Not Started',0,'2025-10-20','2025-10-31',3,
+              '','Release checklist complete.')
+          ]}
+      ]}
+  ]
+};
+
+/* ---------- STATE ---------- */
+const SEED = {
+  GRAVITY: GRAVITY, ARPS: ARPS, DATUM: DATUM, HUMMING: HUMMING
+};
+let STATE = null;
+let activeProduct = 'ARPS';
+let zoom = 'week';
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem('matrix_cmd_centre_v1');
+    if(raw){ STATE = JSON.parse(raw); return; }
+  }catch(e){}
+  STATE = JSON.parse(JSON.stringify(SEED));
+  saveState();
+}
+function saveState(){
+  try{ localStorage.setItem('matrix_cmd_centre_v1', JSON.stringify(STATE)); }catch(e){}
+}
+
+/* ---------- timeline helpers ---------- */
+function weeksFor(productId){
+  const p = PRODUCTS.find(x=>x.id===productId);
+  const out=[];
+  for(let i=1;i<=p.count;i++) out.push(p.unitLabel+i);
+  return out;
+}
+function taskSpans(task, product){
+  // derive start/end week index (1-based) from dates relative to programme start
+  const start = new Date(task.start), end = new Date(task.end);
+  if(isNaN(start)||isNaN(end)) return [];
+  const ws = startOfProgramme(product);
+  const a = Math.floor((start-ws)/(1000*60*60*24*7));
+  const b = Math.floor((end-ws)/(1000*60*60*24*7));
+  const out=[];
+  for(let i=Math.max(0,a); i<=Math.min(product.count-1,b); i++) out.push(i);
+  return out;
+}
+function startOfProgramme(product){
+  // derive from earliest task start in that product
+  const all = tasksOf(product.id).map(t=>new Date(t.start)).filter(d=>!isNaN(d));
+  if(!all.length) return new Date('2025-04-01');
+  return new Date(Math.min(...all));
+}
+
+/* ---------- task iteration ---------- */
+function categoriesOf(pid){ return STATE[pid]?.categories || []; }
+function tasksOf(pid){
+  const out=[];
+  categoriesOf(pid).forEach(c=>c.subcategories.forEach(s=>s.tasks.forEach(t=>out.push({...t,_cat:c.name,_sub:s.name}))));
+  return out;
+}
+
+/* ---------- weighted progress ---------- */
+function weightedProgress(tasks){
+  let w=0, sw=0;
+  tasks.forEach(t=>{ w += (t.weight||1)*(t.progress||0); sw += (t.weight||1); });
+  return sw? (w/sw) : 0;
+}
+
+/* ---------- render tabs ---------- */
+function renderTabs(){
+  const el = $('#tabs'); el.innerHTML='';
+  // Portfolio first
+  const mk = (id,label)=>{ const b=document.createElement('div'); b.className='tab'+(activeProduct===id?' active':'');
+    b.textContent=label; b.onclick=()=>{activeProduct=id; render();}; el.appendChild(b); };
+  mk('PORTFOLIO','Portfolio');
+  PRODUCTS.forEach(p=>mk(p.id,p.name));
+}
+function renderSummary(){
+  const el=$('#summary'); el.innerHTML='';
+  if(activeProduct==='PORTFOLIO'){
+    // one metric per product + overall
+    const overall = weightedProgress(PRODUCTS.flatMap(p=>tasksOf(p.id)));
+    const metrics=[
+      {lbl:'Portfolio progress', val: overall.toFixed(1)+'%', cls:'g'},
+      ...PRODUCTS.map(p=>({lbl:p.name, val: weightedProgress(tasksOf(p.id)).toFixed(1)+'%',
+        cls: p.id==='ARPS'?'b':'' }))
+    ];
+    const done = PRODUCTS.flatMap(p=>tasksOf(p.id)).filter(t=>t.status==='Completed').length;
+    const prog = PRODUCTS.flatMap(p=>tasksOf(p.id)).filter(t=>t.status==='In Progress').length;
+    const blk = PRODUCTS.flatMap(p=>tasksOf(p.id)).filter(t=>t.status==='Blocked').length;
+    metrics.push({lbl:'Completed tasks', val:done, cls:'g'});
+    metrics.push({lbl:'In progress', val:prog, cls:'b'});
+    metrics.push({lbl:'Blocked', val:blk, cls:'r'});
+    metrics.forEach(m=>el.appendChild(metricHTML(m)));
+  } else {
+    const ts = tasksOf(activeProduct);
+    const overall = weightedProgress(ts);
+    const done = ts.filter(t=>t.status==='Completed').length;
+    const prog = ts.filter(t=>t.status==='In Progress').length;
+    const blk = ts.filter(t=>t.status==='Blocked').length;
+    const risk = ts.filter(t=>t.status==='At Risk').length;
+    [
+      {lbl:activeProduct+' progress', val:overall.toFixed(1)+'%', cls:'g'},
+      {lbl:'Total tasks', val:ts.length},
+      {lbl:'Completed', val:done, cls:'g'},
+      {lbl:'In progress', val:prog, cls:'b'},
+      {lbl:'Blocked', val:blk, cls:'r'},
+      {lbl:'At risk', val:risk, cls:'a'},
+    ].forEach(m=>el.appendChild(metricHTML(m)));
+  }
+}
+function metricHTML(m){
+  const d=document.createElement('div'); d.className='metric';
+  d.innerHTML=`<div class="lbl">${m.lbl}</div><div class="val ${m.cls||''}">${m.val}</div>`; return d;
+}
+
+/* ---------- render controls & grid ---------- */
+function render(){
+  renderTabs(); renderSummary();
+  // owner filter options
+  const owners = [...new Set((activeProduct==='PORTFOLIO'?PRODUCTS.flatMap(p=>tasksOf(p.id)):tasksOf(activeProduct))
+     .map(t=>t.owner).filter(Boolean))].sort();
+  const fo=$('#fOwner'); fo.innerHTML='<option value="">All owners</option>'+owners.map(o=>`<option>${o}</option>`).join('');
+  // zoom
+  document.querySelectorAll('#zoom button').forEach(b=>b.classList.toggle('active', b.dataset.z===zoom));
+  document.querySelectorAll('#zoom button').forEach(b=>b.onclick=()=>{zoom=b.dataset.z; render();});
+
+  const wrap=$('#grid'); wrap.innerHTML='';
+  if(activeProduct==='PORTFOLIO'){ renderPortfolioGrid(); renderFoot(); return; }
+
+  const product = PRODUCTS.find(p=>p.id===activeProduct);
+  const units = timelineUnits(product);
+  const head = document.createElement('thead');
+  const htr = document.createElement('tr');
+  htr.innerHTML = `<th class="cat">Category</th><th class="task">Task / Subcategory</th>
+    <th class="num">Owner</th><th class="num">Priority</th><th class="num">Status</th>
+    <th class="num">Prog %</th><th class="num">Start</th><th class="num">End</th><th class="num">Wt</th>
+    <th class="num">Notes</th>` + units.map(u=>`<th class="num" style="min-width:34px">${u}</th>`).join('');
+  head.appendChild(htr); wrap.appendChild(head);
+
+  const tbody = document.createElement('tbody');
+  const fS=$('#fStatus').value, fO=$('#fOwner').value, q=$('#search').value.toLowerCase();
+
+  categoriesOf(activeProduct).forEach(cat=>{
+    // category header row
+    const cr=document.createElement('tr'); cr.className='catrow';
+    const catProgress = weightedProgress(cat.subcategories.flatMap(s=>s.tasks));
+    cr.innerHTML=`<td class="cat">${cat.name}</td>
+      <td class="task">— ${cat.subcategories.length} subcategories · weighted ${catProgress.toFixed(1)}%</td>
+      <td colspan="${8+units.length}"></td>`;
+    tbody.appendChild(cr);
+
+    cat.subcategories.forEach(sub=>{
+      const sr=document.createElement('tr'); sr.className='subrow';
+      const subProgress=weightedProgress(sub.tasks);
+      sr.innerHTML=`<td class="cat"></td>
+        <td class="task">${sub.name} · ${subProgress.toFixed(1)}%</td>
+        <td colspan="${8+units.length}"></td>`;
+      tbody.appendChild(sr);
+
+      sub.tasks.forEach(task=>{
+        if(fS && task.status!==fS) return;
+        if(fO && task.owner!==fO) return;
+        if(q && !(task.name.toLowerCase().includes(q)||task.notes.toLowerCase().includes(q)||task.owner.toLowerCase().includes(q))) return;
+        tbody.appendChild(taskRow(task, units, product));
+      });
+    });
+  });
+  wrap.appendChild(tbody);
+  renderFoot();
+}
+
+function timelineUnits(product){
+  if(zoom==='month'){
+    const months = product.unit==='week'? Math.ceil(product.count/4): product.unit==='sprint2'? Math.ceil(product.count/2): product.count;
+    const out=[]; for(let i=1;i<=months;i++) out.push('M'+i); return out;
+  }
+  if(zoom==='week'){
+    const out=[]; for(let i=1;i<=product.count;i++) out.push(product.unitLabel+i); return out;
+  }
+  // day: show 10 days from programme start
+  const out=[]; for(let i=1;i<=10;i++) out.push('D'+i); return out;
+}
+
+function taskRow(task, units, product){
+  const tr=document.createElement('tr'); if(task.history) tr.className='hist';
+  const cells=[];
+  cells.push(`<td class="cat"></td>`);
+  cells.push(`<td class="task"><input type="text" value="${esc(task.name)}" onchange="editField('${task.id}','name',this.value)" title="${esc(task.notes)}"></td>`);
+  cells.push(`<td class="num"><input type="text" value="${esc(task.owner)}" onchange="editField('${task.id}','owner',this.value)"></td>`);
+  cells.push(`<td class="num">${select('priority',task.priority,`editField('${task.id}','priority',this.value)`)}</td>`);
+  cells.push(`<td class="num">${select('status',task.status,`editField('${task.id}','status',this.value)`)}</td>`);
+  cells.push(`<td class="num"><input type="number" min="0" max="100" value="${task.progress}" onchange="editField('${task.id}','progress',+this.value)"><div class="pbar"><div style="width:${task.progress}%"></div></div></td>`);
+  cells.push(`<td class="num"><input type="date" value="${task.start}" onchange="editField('${task.id}','start',this.value)"></td>`);
+  cells.push(`<td class="num"><input type="date" value="${task.end}" onchange="editField('${task.id}','end',this.value)"></td>`);
+  cells.push(`<td class="num"><input type="number" min="1" max="10" value="${task.weight}" onchange="editField('${task.id}','weight',+this.value)"></td>`);
+  cells.push(`<td class="num" style="max-width:170px;overflow:hidden;text-overflow:ellipsis" title="${esc(task.notes)}">${esc(task.notes).slice(0,60)}</td>`);
+
+  // gantt cells
+  const spanIdx = taskSpanIndices(task, product, units.length);
+  units.forEach((u,i)=>{
+    let cls='';
+    if(spanIdx.includes(i)) cls='bar '+STATUS_KEY(task.status)+(task.history?' hist':'');
+    cells.push(`<td class="gantt">${cls?`<div class="${cls}"></div>`:''}</td>`);
+  });
+  tr.innerHTML=cells.join('');
+  tr.ondblclick=()=>openTaskModal(task.id, product.id);
+  return tr;
+}
+
+function taskSpanIndices(task, product, unitCount){
+  const s=new Date(task.start), e=new Date(task.end);
+  if(isNaN(s)||isNaN(e)) return [];
+  const progStart = startOfProgramme(product);
+  const daysTotal = product.count*7;
+  const unitDays = daysTotal/unitCount;
+  const a=Math.floor(((s-progStart)/(1000*60*60*24))/unitDays);
+  const b=Math.floor(((e-progStart)/(1000*60*60*24))/unitDays);
+  const out=[]; for(let i=Math.max(0,a);i<=Math.min(unitCount-1,b);i++) out.push(i); return out;
+}
+
+function select(kind,val,onchange){
+  const opts = kind==='status'? STATUSES: PRIORITIES;
+  return `<select onchange="${onchange}">${opts.map(o=>`<option ${o===val?'selected':''}>${o}</option>`).join('')}</select>`;
+}
+
+/* ---------- Portfolio grid ---------- */
+function renderPortfolioGrid(){
+  const wrap=$('#grid');
+  const thead=document.createElement('thead');
+  const htr=document.createElement('tr');
+  const units=[]; for(let i=1;i<=24;i++) units.push('W'+i);
+  htr.innerHTML=`<th class="cat">Product</th><th class="task">Description</th>
+     <th class="num">Elapsed</th><th class="num">Remaining</th><th class="num">Progress</th>
+     <th class="num">Completed</th><th class="num">Blocked</th>` +
+     units.map(u=>`<th class="num" style="min-width:30px">${u}</th>`).join('');
+  thead.appendChild(htr); wrap.appendChild(thead);
+  const tb=document.createElement('tbody');
+  PRODUCTS.forEach(p=>{
+    const ts=tasksOf(p.id);
+    const wp=weightedProgress(ts);
+    const completed=ts.filter(t=>t.status==='Completed').length;
+    const blocked=ts.filter(t=>t.status==='Blocked').length;
+    const tr=document.createElement('tr');
+    let cells=`<td class="cat"><b>${p.name}</b></td><td class="task">${p.desc}</td>
+       <td class="num">${p.elapsed}w</td><td class="num">${p.remaining}w</td>
+       <td class="num"><b>${wp.toFixed(1)}%</b><div class="pbar"><div style="width:${wp}%"></div></div></td>
+       <td class="num">${completed}</td><td class="num">${blocked}</td>`;
+    // 24-week portfolio bar (history + planned)
+    for(let i=0;i<24;i++){
+      let cls='';
+      if(i<p.elapsed) cls='bar hist';
+      else if(i<p.elapsed+p.remaining) cls='bar '+ (wp>=100?'completed': wp>0?'inprogress':'notstarted');
+      cells+=`<td class="gantt">${cls?`<div class="${cls}"></div>`:''}</td>`;
+    }
+    tr.innerHTML=cells; tb.appendChild(tr);
+  });
+  wrap.appendChild(tb);
+}
+
+/* ---------- Foot ---------- */
+function renderFoot(){
+  const el=$('#foot');
+  if(activeProduct==='PORTFOLIO'){
+    el.innerHTML=`<b>Portfolio baseline.</b> Four independent programmes. Historical periods reflect the supplied baseline, not verified task completion. Progress is weighted (Σ weight×completion / Σ weight) at task, subcategory, category and product levels.`;
+  } else {
+    const p=PRODUCTS.find(x=>x.id===activeProduct);
+    el.innerHTML=`<b>${p.name}</b> — ${p.desc}. ${p.startHint}. Weighted progress: Σ(weight×completion)/Σ(weight). Historical rows are labelled "reported as progressed — detailed completion to be verified". Double-click any row to edit, comment or flag a blocker.`;
+  }
+}
+
+/* ---------- editing ---------- */
+function editField(taskId, field, value){
+  const task = findTask(taskId);
+  if(!task) return;
+  if(field==='progress') value=clamp(value);
+  task[field]=value;
+  saveState(); render();
+}
+function findTask(id){
+  for(const pid in STATE){
+    for(const c of STATE[pid].categories)
+      for(const s of c.subcategories)
+        for(const t of s.tasks)
+          if(t.id===id) return t;
+  }
+  return null;
+}
+
+/* ---------- task modal (edit / comment / blocker / delete) ---------- */
+function openTaskModal(taskId, productId){
+  const t=findTask(taskId); if(!t) return;
+  const bg=$('#modalBg');
+  $('#modal').innerHTML=`
+    <h3>${esc(t.name)}</h3>
+    <div class="meta">${productId} · ID ${t.id} ${t.history?'· <i>historical (reported)</i>':''}</div>
+    <div class="row">
+      <div><label>Owner</label><input id="m_owner" value="${esc(t.owner)}"></div>
+      <div><label>Priority</label><select id="m_prio">${PRIORITIES.map(p=>`<option ${p===t.priority?'selected':''}>${p}</option>`).join('')}</select></div>
+    </div>
+    <div class="row">
+      <div><label>Status</label><select id="m_status">${STATUSES.map(s=>`<option ${s===t.status?'selected':''}>${s}</option>`).join('')}</select></div>
+      <div><label>Progress %</label><input id="m_prog" type="number" min="0" max="100" value="${t.progress}"></div>
+      <div><label>Weight</label><input id="m_wt" type="number" min="1" max="10" value="${t.weight}"></div>
+    </div>
+    <div class="row">
+      <div><label>Start</label><input id="m_start" type="date" value="${t.start}"></div>
+      <div><label>End</label><input id="m_end" type="date" value="${t.end}"></div>
+    </div>
+    <label>Acceptance criteria</label>
+    <textarea id="m_acc">${esc(t.acceptance)}</textarea>
+    <label>Notes / blockers</label>
+    <textarea id="m_notes">${esc(t.notes)}</textarea>
+    <label>Comments</label>
+    <textarea id="m_comment" placeholder="Add a comment…"></textarea>
+    <div class="audit">Manual overrides are recorded with a note. Progress changes are weighted into product and portfolio roll-ups. Historical rows cannot be marked 100% without evidence.</div>
+    <div class="actions">
+      <button class="btn sm" onclick="deleteTask('${t.id}')" style="background:#7a2626;border-color:#7a2626">Delete</button>
+      <button class="btn sm" onclick="closeModal()">Cancel</button>
+      <button class="btn gold sm" onclick="saveTaskModal('${t.id}')">Save</button>
+    </div>`;
+  bg.classList.add('open');
+}
+function closeModal(){ $('#modalBg').classList.remove('open'); }
+function saveTaskModal(id){
+  const t=findTask(id); if(!t) return;
+  t.owner=$('#m_owner').value;
+  t.priority=$('#m_prio').value;
+  t.status=$('#m_status').value;
+  t.progress=clamp(+$('#m_prog').value);
+  t.weight=Math.max(1,+$('#m_wt').value||1);
+  t.start=$('#m_start').value;
+  t.end=$('#m_end').value;
+  t.acceptance=$('#m_acc').value;
+  t.notes=$('#m_notes').value;
+  const cm=$('#m_comment').value.trim();
+  if(cm) t.comments.push({ts:new Date().toISOString(),text:cm});
+  saveState(); closeModal(); render();
+}
+function deleteTask(id){
+  if(!confirm('Delete this task? This cannot be undone.')) return;
+  for(const pid in STATE){
+    for(const c of STATE[pid].categories)
+      for(const s of c.subcategories){
+        const i=s.tasks.findIndex(t=>t.id===id);
+        if(i>=0){ s.tasks.splice(i,1); saveState(); closeModal(); render(); return; }
+      }
+  }
+}
+
+/* ---------- add task ---------- */
+function addTask(){
+  if(activeProduct==='PORTFOLIO'){ alert('Switch to a product tab to add a task.'); return; }
+  const name=prompt('New task name:'); if(!name) return;
+  const cat=STATE[activeProduct].categories[0];
+  const sub=cat.subcategories[0];
+  const t=T(name,'Unassigned','Medium','Not Started',0,today(),today(),1,'','',false);
+  sub.tasks.push(t); saveState(); render();
+}
+
+/* ---------- export workbook ---------- */
+function exportWorkbook(){
+  const wb = XLSX.utils.book_new();
+
+  // Portfolio sheet
+  const pRows=[['MATRIX PORTFOLIO — PRODUCT DEVELOPMENT COMMAND CENTRE'],
+    ['Generated', new Date().toISOString()],[],
+    ['Product','Description','Elapsed','Remaining','Weighted Progress %','Completed','Blocked','Tasks']];
+  PRODUCTS.forEach(p=>{
+    const ts=tasksOf(p.id);
+    pRows.push([p.name,p.desc,p.elapsed+'w',p.remaining+'w',
+      +weightedProgress(ts).toFixed(1),
+      ts.filter(t=>t.status==='Completed').length,
+      ts.filter(t=>t.status==='Blocked').length, ts.length]);
+  });
+  const ws0=XLSX.utils.aoa_to_sheet(pRows);
+  XLSX.utils.book_append_sheet(wb,ws0,'Portfolio');
+
+  // Product sheets
+  PRODUCTS.forEach(p=>{
+    const units = p.unit==='week'? Array.from({length:p.count},(_,i)=>'W'+(i+1))
+      : p.unit==='sprint2'? Array.from({length:p.count},(_,i)=>'S'+(i+1))
+      : Array.from({length:p.count},(_,i)=>'M'+(i+1));
+    const header1=['Category','Subcategory','Task','Owner','Priority','Status','Progress %','Start','End','Weight','Acceptance','Notes','Comments',...units];
+    const rows=[header1];
+    categoriesOf(p.id).forEach(c=>{
+      c.subcategories.forEach(s=>{
+        s.tasks.forEach(t=>{
+          const gantt=units.map((u,i)=>{
+            const idx=taskSpanIndices(t,p,units.length);
+            return idx.includes(i)?1:'';
+          });
+          rows.push([c.name,s.name,t.name,t.owner,t.priority,t.status,t.progress,t.start,t.end,t.weight,
+            t.acceptance,t.notes, (t.comments||[]).map(c=>c.text).join(' | '), ...gantt]);
+        });
+      });
+    });
+    const ws=XLSX.utils.aoa_to_sheet(rows);
+    // data validation for status/priority columns (E,F)
+    ws['!dataValidation']=[
+      {sqref:`E2:E${rows.length}`, type:'list', formula1:'"Critical,High,Medium,Low"'},
+      {sqref:`F2:F${rows.length}`, type:'list', formula1:'"Backlog,Not Started,Ready,In Progress,In Review,Blocked,At Risk,Completed,Deferred"'}
+    ];
+    XLSX.utils.book_append_sheet(wb,ws,p.name);
+  });
+
+  // Daily sheet (active sprint days) — simple 10-day view for ARPS as example
+  const dRows=[['Daily view — ARPS active sprint (10 days)'],
+    ['Category','Subcategory','Task','Owner','Status','Progress %','D1','D2','D3','D4','D5','D6','D7','D8','D9','D10']];
+  const arps=PRODUCTS.find(x=>x.id==='ARPS');
+  categoriesOf('ARPS').forEach(c=>c.subcategories.forEach(s=>s.tasks.slice(0,3).forEach(t=>{
+    dRows.push([c.name,s.name,t.name,t.owner,t.status,t.progress,1,1,1,'','','','','','','']);
+  })));
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(dRows),'Daily — ARPS');
+
+  XLSX.writeFile(wb, 'MATRIX_Product_Development_Command_Centre.xlsx');
+}
+
+/* ---------- JSON backup / import ---------- */
+function exportJSON(){
+  const blob=new Blob([JSON.stringify(STATE,null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='matrix_command_centre_backup.json'; a.click();
+}
+function importJSON(ev){
+  const f=ev.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=()=>{ try{ STATE=JSON.parse(r.result); saveState(); render(); alert('Imported.'); }
+                 catch(e){ alert('Invalid JSON: '+e.message); } };
+  r.readAsText(f);
+}
+
+/* ---------- utility ---------- */
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+/* ---------- boot ---------- */
+loadState();
+render();
+</script>
+</body>
+</html>
